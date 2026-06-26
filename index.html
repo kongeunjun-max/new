@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Vision Analyzer | 온디바이스 이미지 분석기</title>
+    <meta name="description" content="사용자의 이미지를 분석하여 포함된 물체와 장소/장면을 온디바이스 AI 기술로 실시간 감지해주는 스마트 분석 도구입니다.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Stylesheet -->
+    <link rel="stylesheet" href="style.css">
+    <!-- TensorFlow.js & Pretrained Vision Models -->
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar: AI Status & Results -->
+        <aside class="sidebar">
+            <div class="logo-area">
+                <i data-lucide="scan-eye" class="logo-icon"></i>
+                <span class="logo-text">Vision<span class="accent-text">Scanner</span></span>
+            </div>
+
+            <!-- Model Loading Status Check -->
+            <div class="status-panel card">
+                <div class="panel-header">
+                    <i data-lucide="cpu" class="panel-icon"></i>
+                    <span>AI 신경망 상태</span>
+                </div>
+                <div class="model-status-list">
+                    <div class="model-status-row" id="status-mobilenet">
+                        <span class="model-name">MobileNet v2 (장소 분석)</span>
+                        <div class="badge loading">로딩 중</div>
+                    </div>
+                    <div class="model-status-row" id="status-cocossd">
+                        <span class="model-name">COCO-SSD (물체 탐지)</span>
+                        <div class="badge loading">로딩 중</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 1: Scene & Place Classifications -->
+            <div class="results-section card" id="results-scene-panel">
+                <div class="panel-header">
+                    <i data-lucide="map-pin" class="panel-icon"></i>
+                    <span>장소 및 장면 예측 (Scene)</span>
+                </div>
+                <div class="empty-state" id="scene-empty">
+                    이미지를 업로드하면 분석 결과가 여기에 표시됩니다.
+                </div>
+                <div class="results-list" id="scene-list" style="display: none;">
+                    <!-- Dynamically populated scene predictions -->
+                </div>
+            </div>
+
+            <!-- Section 2: Detected Objects list -->
+            <div class="results-section card flex-1" id="results-objects-panel">
+                <div class="panel-header">
+                    <i data-lucide="box" class="panel-icon"></i>
+                    <span>감지된 물체 목록 (Objects)</span>
+                </div>
+                <div class="empty-state" id="objects-empty">
+                    이미지를 업로드하면 탐지된 개체 목록이 여기에 표시됩니다.
+                </div>
+                <div class="results-list" id="objects-list" style="display: none;">
+                    <!-- Dynamically populated object tags -->
+                </div>
+            </div>
+
+            <!-- Control Buttons -->
+            <div class="sidebar-footer" id="reset-footer" style="display: none;">
+                <button class="btn btn-reset" onclick="resetAnalyzer()">
+                    <i data-lucide="refresh-cw"></i> 새로운 사진 분석하기
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Viewport: Dropzone & Canvas Image Renderer -->
+        <main class="main-viewport">
+            <header class="header">
+                <div class="header-left">
+                    <h1>AI 이미지 분석 시스템</h1>
+                    <p class="subtitle">브라우저 내에서 100% 안전하게 동작하는 비전 딥러닝 스캐너</p>
+                </div>
+                <div class="header-right">
+                    <div class="tech-badge">
+                        <span class="dot"></span>
+                        <span>ON-DEVICE AI SECURE</span>
+                    </div>
+                </div>
+            </header>
+
+            <div class="viewport-content">
+                <!-- Dropzone Area -->
+                <div id="dropzone" class="dropzone-area">
+                    <input type="file" id="file-input" accept="image/*" style="display: none;" onchange="handleFileSelect(event)">
+                    <div class="dropzone-content" onclick="triggerFileSelect()">
+                        <div class="icon-glow">
+                            <i data-lucide="upload-cloud" class="upload-icon"></i>
+                        </div>
+                        <h2>분석할 이미지를 드래그하여 올려주세요</h2>
+                        <p class="dropzone-hint">또는 이곳을 클릭하여 컴퓨터에서 사진 선택</p>
+                        <p class="dropzone-formats">지원 형식: JPG, PNG, WEBP</p>
+                    </div>
+                </div>
+
+                <!-- Canvas Visualizer Container (Hidden by default) -->
+                <div id="visualizer-container" class="visualizer-area" style="display: none;">
+                    <div class="canvas-wrapper">
+                        <canvas id="analyzer-canvas"></canvas>
+                        <!-- Scanner line effect -->
+                        <div class="scan-laser-line" id="scanner-laser"></div>
+                        <!-- Scanning Overlay Text -->
+                        <div class="scanning-overlay" id="scanner-text" style="display: none;">
+                            <div class="overlay-spinner"></div>
+                            <span>인공지능 분석 중...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Script Entrypoint -->
+    <script src="app.js"></script>
+    <script>
+        // Init Lucide
+        lucide.createIcons();
+    </script>
+</body>
+</html>
